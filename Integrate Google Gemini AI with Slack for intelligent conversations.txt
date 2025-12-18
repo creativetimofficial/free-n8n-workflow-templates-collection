@@ -1,0 +1,470 @@
+{
+  "name": "Integrate Google Gemini AI with Slack for intelligent conversations",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Google Gemini AI + Slack Integration\n\n### Overview\nThis workflow integrates Google Gemini AI with Slack, enabling intelligent AI-powered conversations directly in your Slack workspace.\n\n### Features\n- 💬 **Natural Conversations**: Chat naturally with Gemini AI\n- 💻 **Code Generation**: Ask for code in any language\n- 📝 **Text Summarization**: Summarize long texts or documents\n- 🌐 **Translation**: Translate text between languages\n- 📊 **Analysis**: Analyze data, text, or concepts\n- 🎨 **Creative Writing**: Generate creative content\n- 🔍 **Research**: Get detailed explanations on any topic\n\n### Setup Instructions\n\n1. **Slack Configuration**:\n   - Create a Slack App at https://api.slack.com/apps\n   - Enable Event Subscriptions and subscribe to `app_mention` events\n   - Add OAuth scopes: `app_mentions:read`, `chat:write`, `channels:history`, `groups:history`, `im:history`, `mpim:history`\n   - Install the app to your workspace\n   - Configure credentials in n8n with Bot Token\n\n2. **Google Gemini Configuration**:\n   - Get your API key from https://makersuite.google.com/app/apikey\n   - Add Google Gemini credentials in n8n\n\n3. **Webhook Setup**:\n   - Copy the webhook URL from the Slack Trigger node\n   - Paste it in your Slack App's Event Subscriptions Request URL\n\n### Usage\nMention the bot in any channel: `@YourBotName your question here`",
+        "height": 680,
+        "width": 420,
+        "color": 5
+      },
+      "id": "sticky-instructions",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, 60]
+    },
+    {
+      "parameters": {
+        "content": "## Workflow Flow\n\n1. **Slack Trigger** - Listens for @mentions\n2. **Extract Message** - Gets user query\n3. **Conversation Memory** - Maintains context\n4. **Gemini AI Agent** - Processes with Gemini\n5. **Send Response** - Posts reply to Slack",
+        "height": 200,
+        "width": 300,
+        "color": 4
+      },
+      "id": "sticky-flow",
+      "name": "Workflow Flow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [140, 760]
+    },
+    {
+      "parameters": {
+        "trigger": {
+          "event": "app_mention"
+        },
+        "options": {}
+      },
+      "id": "slack-trigger",
+      "name": "Slack Trigger",
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [620, 300],
+      "webhookId": "gemini-slack-webhook",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "slack-credentials",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "user-message",
+              "name": "userMessage",
+              "value": "={{ $json.event.text.replace(/<@[A-Z0-9]+>/g, '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "channel-id",
+              "name": "channelId",
+              "value": "={{ $json.event.channel }}",
+              "type": "string"
+            },
+            {
+              "id": "thread-ts",
+              "name": "threadTs",
+              "value": "={{ $json.event.thread_ts || $json.event.ts }}",
+              "type": "string"
+            },
+            {
+              "id": "user-id",
+              "name": "userId",
+              "value": "={{ $json.event.user }}",
+              "type": "string"
+            },
+            {
+              "id": "session-id",
+              "name": "sessionId",
+              "value": "={{ $json.event.channel + '-' + ($json.event.thread_ts || $json.event.ts) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "extract-message",
+      "name": "Extract Message Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [840, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "check-message",
+              "leftValue": "={{ $json.userMessage }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-valid-message",
+      "name": "Has Valid Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1060, 300]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.userMessage }}",
+        "options": {
+          "systemMessage": "You are a highly capable AI assistant powered by Google Gemini, integrated into Slack. You help users with:\n\n1. **General Questions**: Answer any questions clearly and accurately\n2. **Code Generation**: Write code in any programming language with explanations\n3. **Code Review**: Analyze and improve code snippets\n4. **Text Summarization**: Summarize long texts, articles, or documents\n5. **Translation**: Translate text between any languages\n6. **Creative Writing**: Generate stories, poems, marketing copy, etc.\n7. **Data Analysis**: Help analyze and interpret data\n8. **Research**: Provide detailed explanations on any topic\n9. **Brainstorming**: Generate ideas and suggestions\n10. **Problem Solving**: Help solve technical and logical problems\n\n**Response Guidelines:**\n- Be concise but thorough - Slack messages should be readable\n- Use markdown formatting for code blocks and lists\n- For code, always specify the language after triple backticks\n- Break long responses into sections with headers\n- If asked about real-time data or current events, clarify your knowledge cutoff\n- Be helpful, professional, and friendly\n- If you're unsure, say so rather than making things up\n\n**Slack Formatting Tips:**\n- Use *bold* for emphasis\n- Use `code` for inline code\n- Use ```language for code blocks\n- Use bullet points for lists\n- Keep responses under 4000 characters when possible"
+        }
+      },
+      "id": "gemini-agent",
+      "name": "Gemini AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [1340, 180]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-1.5-pro",
+        "options": {
+          "temperature": 0.7,
+          "maxOutputTokens": 8192,
+          "topK": 40,
+          "topP": 0.95
+        }
+      },
+      "id": "gemini-model",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [1340, 420],
+      "credentials": {
+        "googleGeminiApi": {
+          "id": "gemini-credentials",
+          "name": "Google Gemini API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Extract Message Data').item.json.sessionId }}",
+        "contextWindowLength": 20
+      },
+      "id": "memory-buffer",
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.2,
+      "position": [1520, 420]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "post",
+        "channel": {
+          "__rl": true,
+          "value": "={{ $('Extract Message Data').item.json.channelId }}",
+          "mode": "id"
+        },
+        "text": "={{ $json.output }}",
+        "otherOptions": {
+          "thread_ts": "={{ $('Extract Message Data').item.json.threadTs }}",
+          "mrkdwn": true,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "id": "slack-response",
+      "name": "Send Response to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1620, 180],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "slack-credentials",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "reaction",
+        "operation": "add",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Extract Message Data').item.json.channelId }}",
+          "mode": "id"
+        },
+        "timestamp": "={{ $('Extract Message Data').item.json.threadTs }}",
+        "name": "eyes"
+      },
+      "id": "add-thinking-reaction",
+      "name": "Add Thinking Reaction",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1060, 80],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "slack-credentials",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "reaction",
+        "operation": "remove",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Extract Message Data').item.json.channelId }}",
+          "mode": "id"
+        },
+        "timestamp": "={{ $('Extract Message Data').item.json.threadTs }}",
+        "name": "eyes"
+      },
+      "id": "remove-thinking-reaction",
+      "name": "Remove Thinking Reaction",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1840, 180],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "slack-credentials",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Error Handling\n\nIf Gemini fails, a friendly error message is sent to the user.",
+        "height": 120,
+        "width": 260,
+        "color": 3
+      },
+      "id": "sticky-error",
+      "name": "Error Handling Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1840, 400]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "post",
+        "channel": {
+          "__rl": true,
+          "value": "={{ $('Extract Message Data').item.json.channelId }}",
+          "mode": "id"
+        },
+        "text": "I apologize, but I encountered an error processing your request. Please try again or rephrase your question. If the issue persists, contact your workspace administrator.",
+        "otherOptions": {
+          "thread_ts": "={{ $('Extract Message Data').item.json.threadTs }}",
+          "mrkdwn": true
+        }
+      },
+      "id": "error-response",
+      "name": "Send Error Message",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1840, 540],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "slack-credentials",
+          "name": "Slack OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "error-trigger",
+      "name": "On Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [1620, 540]
+    },
+    {
+      "parameters": {},
+      "id": "no-message",
+      "name": "No Message - Skip",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1340, 400]
+    },
+    {
+      "parameters": {
+        "content": "## Conversation Memory\n\nThe workflow maintains conversation context within threads using a buffer window memory. Each Slack thread gets its own conversation history, allowing for contextual follow-up questions.",
+        "height": 160,
+        "width": 300,
+        "color": 6
+      },
+      "id": "sticky-memory",
+      "name": "Memory Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1480, 540]
+    },
+    {
+      "parameters": {
+        "content": "## Response Indicator\n\nAdds 👀 emoji when processing, removes it when done. This provides visual feedback to users that their message is being processed.",
+        "height": 140,
+        "width": 280,
+        "color": 2
+      },
+      "id": "sticky-indicator",
+      "name": "Response Indicator Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [860, 60]
+    }
+  ],
+  "connections": {
+    "Slack Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Message Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message Data": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Message?": {
+      "main": [
+        [
+          {
+            "node": "Add Thinking Reaction",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Message - Skip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Thinking Reaction": {
+      "main": [
+        [
+          {
+            "node": "Gemini AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Gemini AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Gemini AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send Response to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Response to Slack": {
+      "main": [
+        [
+          {
+            "node": "Remove Thinking Reaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On Error": {
+      "main": [
+        [
+          {
+            "node": "Send Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "gemini-slack-v1",
+  "tags": [
+    {
+      "name": "AI",
+      "id": "ai-tag"
+    },
+    {
+      "name": "Slack",
+      "id": "slack-tag"
+    },
+    {
+      "name": "Google Gemini",
+      "id": "gemini-tag"
+    },
+    {
+      "name": "Chatbot",
+      "id": "chatbot-tag"
+    }
+  ],
+  "pinData": {}
+}
